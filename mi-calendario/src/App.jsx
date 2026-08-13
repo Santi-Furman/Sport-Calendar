@@ -1,3 +1,4 @@
+// src/App.jsx
 import React, { useState } from 'react';
 import { Trophy, LogIn } from 'lucide-react';
 
@@ -22,7 +23,7 @@ import CustomSportsManager from './components/settings/CustomSportsManager';
 export default function App() {
   const { user, loading: loadingAuth, loginWithGoogle, logout } = useAuth();
   const { sports, addSport, deleteSport } = useSports();
-  const { events, addEvent, deleteEvent } = useEvents(user?.uid);
+  const { events, addEvent, updateEvent, deleteEvent } = useEvents(user?.uid);
 
   const [activeTab, setActiveTab] = useState('calendar');
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -40,6 +41,15 @@ export default function App() {
   const handleDeleteEventConfirm = (id, eventTitle) => {
     if (window.confirm(`¿Estás seguro de que deseas eliminar el evento "${eventTitle || 'seleccionado'}"?`)) {
       deleteEvent(id);
+    }
+  };
+
+  // Función unificada para guardar o actualizar un evento (incluyendo detalles de rutina)
+  const handleEditEvent = (updatedEvent) => {
+    if (typeof updateEvent === 'function') {
+      updateEvent(updatedEvent);
+    } else if (typeof addEvent === 'function') {
+      addEvent(updatedEvent);
     }
   };
 
@@ -107,6 +117,8 @@ export default function App() {
                   selectedDateStr={selectedDateStr}
                   events={events}
                   sports={sports}
+                  onOpenForm={() => setShowForm(true)}
+                  onEditEvent={handleEditEvent}
                   onDeleteEvent={handleDeleteEventConfirm}
                 />
               </>
