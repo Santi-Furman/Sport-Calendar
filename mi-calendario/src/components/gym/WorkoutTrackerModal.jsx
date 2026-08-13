@@ -1,7 +1,7 @@
 // src/components/gym/WorkoutTrackerModal.jsx
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, CheckCircle2, Dumbbell, Award } from 'lucide-react';
-import { WORKOUT_TEMPLATES } from '../../constants/workoutTemplates';
+import { WORKOUT_TEMPLATES } from '../gym/workoutTemplates';
 import { calculateTotalVolume } from '../../utils/workoutUtils';
 
 export default function WorkoutTrackerModal({
