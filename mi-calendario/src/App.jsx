@@ -1,317 +1,137 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  Dumbbell, 
-  Activity, 
-  Trophy, 
-  Trash2,
-  Calendar as CalendarIcon,
-  RotateCcw
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { Trophy, LogIn } from 'lucide-react';
 
-const ACTIVITIES = [
-  { id: 'gym', label: 'Gimnasio', emoji: '🏋️‍♂️', color: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30', icon: Dumbbell },
-  { id: 'practice', label: 'Práctica', emoji: '⚽', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30', icon: Activity },
-  { id: 'match', label: 'Partido', emoji: '🏆', color: 'bg-amber-500/10 text-amber-400 border-amber-500/30', icon: Trophy },
-];
+// Hooks personalizados
+import { useAuth } from './hooks/useAuth';
+import { useSports } from './hooks/useSports';
+import { useEvents } from './hooks/useEvents';
 
-const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+// Utilidades
+import { calculateStreak } from './utils/streakUtils';
+import { getTodayString } from './utils/dateUtils';
 
-const EmojiCarousel = ({ activities }) => {
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    if (activities.length <= 1) return;
-    const interval = setInterval(() => {
-      setIndex((prev) => (prev + 1) % activities.length);
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [activities.length]);
-
-  if (!activities || activities.length === 0) return null;
-
-  const currentAct = ACTIVITIES.find(a => a.id === activities[index]);
-
-  return (
-    <div className="relative h-6 w-6 flex items-center justify-center overflow-hidden">
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={`${activities[index]}-${index}`}
-          initial={{ opacity: 0, y: 8, scale: 0.7 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -8, scale: 0.7 }}
-          transition={{ duration: 0.2 }}
-          className="text-base select-none absolute"
-        >
-          {currentAct?.emoji}
-        </motion.span>
-      </AnimatePresence>
-    </div>
-  );
-};
+// Componentes
+import Header from './components/layout/Header';
+import BottomNav from './components/layout/BottomNav';
+import CalendarGrid from './components/calendar/CalendarGrid';
+import EventList from './components/calendar/EventList';
+import EventForm from './components/forms/EventForm';
+import StatsDashboard from './components/stats/StatsDashboard';
+import CustomSportsManager from './components/settings/CustomSportsManager';
 
 export default function App() {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const { user, loading: loadingAuth, loginWithGoogle, logout } = useAuth();
+  const { sports, addSport, deleteSport } = useSports();
+  const { events, addEvent, deleteEvent } = useEvents(user?.uid);
+
+  const [activeTab, setActiveTab] = useState('calendar');
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
-  
-  // Gestos de Swipe
-  const [touchStart, setTouchStart] = useState(null);
-  const [touchEnd, setTouchEnd] = useState(null);
+  const [selectedDateStr, setSelectedDateStr] = useState(getTodayString());
+  const [showForm, setShowForm] = useState(false);
 
-  // Persistencia local
-  const [logs, setLogs] = useState(() => {
-    const saved = localStorage.getItem('sports_calendar_logs');
-    return saved ? JSON.parse(saved) : {
-      [todayStr]: ['gym', 'match']
-    };
-  });
+  const currentStreak = calculateStreak(events);
 
-  useEffect(() => {
-    localStorage.setItem('sports_calendar_logs', JSON.stringify(logs));
-  }, [logs]);
-
-  const prevMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
-  };
-
-  const nextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
-  };
-
-  const goToToday = () => {
-    setCurrentDate(new Date());
-    setSelectedDateStr(todayStr);
-  };
-
-  // Lógica para detectar gestos de deslizar (Swipe)
-  const minSwipeDistance = 50;
-
-  const onTouchStart = (e) => {
-    setTouchEnd(null);
-    setTouchStart(e.targetTouches[0].clientX);
-  };
-
-  const onTouchMove = (e) => {
-    setTouchEnd(e.targetTouches[0].clientX);
-  };
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
-    const distance = touchStart - touchEnd;
-    const isLeftSwipe = distance > minSwipeDistance;
-    const isRightSwipe = distance < -minSwipeDistance;
-
-    if (isLeftSwipe) {
-      nextMonth();
-    } else if (isRightSwipe) {
-      prevMonth();
+  const handleLogoutConfirm = () => {
+    if (window.confirm("¿Estás seguro de que deseas cerrar sesión?")) {
+      logout();
     }
   };
 
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-
-  const firstDayOfMonth = new Date(year, month, 1);
-  const lastDayOfMonth = new Date(year, month + 1, 0);
-
-  let startingDayIndex = firstDayOfMonth.getDay() - 1;
-  if (startingDayIndex === -1) startingDayIndex = 6;
-
-  const totalDays = lastDayOfMonth.getDate();
-  const monthName = currentDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-
-  // Cálculo de estadísticas del mes
-  const stats = useMemo(() => {
-    let gymCount = 0;
-    let practiceCount = 0;
-    let matchCount = 0;
-
-    Object.entries(logs).forEach(([date, acts]) => {
-      if (date.startsWith(`${year}-${String(month + 1).padStart(2, '0')}`)) {
-        if (acts.includes('gym')) gymCount++;
-        if (acts.includes('practice')) practiceCount++;
-        if (acts.includes('match')) matchCount++;
-      }
-    });
-
-    return { gymCount, practiceCount, matchCount };
-  }, [logs, year, month]);
-
-  const toggleActivity = (actId) => {
-    const currentList = logs[selectedDateStr] || [];
-    const updated = currentList.includes(actId)
-      ? currentList.filter(id => id !== actId)
-      : [...currentList, actId];
-
-    setLogs(prev => {
-      if (updated.length === 0) {
-        const copy = { ...prev };
-        delete copy[selectedDateStr];
-        return copy;
-      }
-      return { ...prev, [selectedDateStr]: updated };
-    });
+  const handleDeleteEventConfirm = (id, eventTitle) => {
+    if (window.confirm(`¿Estás seguro de que deseas eliminar el evento "${eventTitle || 'seleccionado'}"?`)) {
+      deleteEvent(id);
+    }
   };
 
-  const clearDay = () => {
-    setLogs(prev => {
-      const copy = { ...prev };
-      delete copy[selectedDateStr];
-      return copy;
-    });
-  };
-
-  const selectedDateObj = new Date(selectedDateStr + 'T00:00:00');
-  const formattedSelectedDate = selectedDateObj.toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long'
-  });
+  if (loadingAuth) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center">
+        Cargando Sport Calendar...
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-3 sm:p-4 font-sans antialiased select-none">
-      <div className="w-full max-w-md bg-slate-900/90 backdrop-blur-xl border border-slate-800/80 rounded-3xl p-5 shadow-2xl">
-        
-        {/* Cabecera del Mes y Botón 'Hoy' */}
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-xl font-bold capitalize tracking-tight text-white flex items-center gap-2">
-              <CalendarIcon className="w-5 h-5 text-indigo-400" />
-              {monthName}
-            </h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={goToToday}
-              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 hover:bg-indigo-500/20 transition-all flex items-center gap-1 active:scale-95"
-            >
-              <RotateCcw className="w-3 h-3" /> Hoy
-            </button>
-            <div className="flex gap-1 bg-slate-800/60 rounded-xl p-1 border border-slate-700/50">
-              <button onClick={prevMonth} className="p-1 hover:bg-slate-700 rounded-lg text-slate-300">
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button onClick={nextMonth} className="p-1 hover:bg-slate-700 rounded-lg text-slate-300">
-                <ChevronRight className="w-4 h-4" />
-              </button>
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans pb-20">
+      <Header
+        user={user}
+        onOpenForm={() => { setShowForm(!showForm); setActiveTab('calendar'); }}
+        onLogout={handleLogoutConfirm}
+      />
+
+      <main className="max-w-md mx-auto p-4 space-y-6">
+        {!user ? (
+          <div className="text-center py-16 px-4 bg-slate-900/60 rounded-2xl border border-slate-800 space-y-6 mt-6">
+            <div className="w-16 h-16 bg-indigo-600/20 text-indigo-400 rounded-2xl flex items-center justify-center mx-auto border border-indigo-500/30">
+              <Trophy className="w-8 h-8" />
             </div>
+            <div className="space-y-2">
+              <h2 className="text-2xl font-bold text-white">¡Bienvenido a tu Sport Calendar!</h2>
+              <p className="text-sm text-slate-400">
+                Inicia sesión para sincronizar tus partidos y hábitos deportivos en tu cuenta de Google.
+              </p>
+            </div>
+            <button
+              onClick={loginWithGoogle}
+              className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 px-4 rounded-xl transition-all shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-3"
+            >
+              <LogIn className="w-5 h-5" />
+              Continuar con Google
+            </button>
           </div>
-        </div>
+        ) : (
+          <>
+            {activeTab === 'calendar' && (
+              <>
+                <CalendarGrid
+                  currentDate={currentDate}
+                  setCurrentDate={setCurrentDate}
+                  selectedDateStr={selectedDateStr}
+                  setSelectedDateStr={setSelectedDateStr}
+                  events={events}
+                  sports={sports}
+                  currentStreak={currentStreak}
+                  onGoToStats={() => setActiveTab('stats')}
+                />
 
-        {/* Resumen de actividad del mes */}
-        <div className="grid grid-cols-3 gap-2 mb-4 p-2.5 bg-slate-950/40 rounded-2xl border border-slate-800/50 text-center">
-          <div>
-            <span className="text-[11px] text-slate-400 block font-medium">Gimnasio</span>
-            <span className="text-sm font-bold text-indigo-400">{stats.gymCount}d</span>
-          </div>
-          <div>
-            <span className="text-[11px] text-slate-400 block font-medium">Práctica</span>
-            <span className="text-sm font-bold text-emerald-400">{stats.practiceCount}d</span>
-          </div>
-          <div>
-            <span className="text-[11px] text-slate-400 block font-medium">Partidos</span>
-            <span className="text-sm font-bold text-amber-400">{stats.matchCount}d</span>
-          </div>
-        </div>
-
-        {/* Días de la semana */}
-        <div className="grid grid-cols-7 gap-1.5 mb-2 text-center">
-          {DAYS.map((d) => (
-            <span key={d} className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              {d}
-            </span>
-          ))}
-        </div>
-
-        {/* Grilla del Calendario (Con detección de Swipe para móvil) */}
-        <div 
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-          className="grid grid-cols-7 gap-1.5 mb-5"
-        >
-          {Array.from({ length: startingDayIndex }).map((_, i) => (
-            <div key={`empty-${i}`} className="h-11 rounded-xl bg-slate-950/20" />
-          ))}
-
-          {Array.from({ length: totalDays }).map((_, i) => {
-            const dayNum = i + 1;
-            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-            const dayActivities = logs[dateStr] || [];
-            const isSelected = dateStr === selectedDateStr;
-            const isToday = todayStr === dateStr;
-
-            return (
-              <motion.button
-                key={dateStr}
-                whileTap={{ scale: 0.92 }}
-                onClick={() => setSelectedDateStr(dateStr)}
-                className={`h-11 rounded-xl flex flex-col items-center justify-center relative transition-all border ${
-                  isSelected 
-                    ? 'border-indigo-500 bg-indigo-500/15 ring-1 ring-indigo-500/50' 
-                    : isToday
-                    ? 'border-slate-600 bg-slate-800 text-white font-bold'
-                    : 'border-slate-800/60 bg-slate-800/20 hover:bg-slate-800/50 text-slate-300'
-                }`}
-              >
-                <span className={`text-xs ${isSelected ? 'text-indigo-400 font-bold' : ''}`}>
-                  {dayNum}
-                </span>
-
-                {dayActivities.length > 0 && (
-                  <EmojiCarousel activities={dayActivities} />
+                {showForm && (
+                  <EventForm
+                    selectedDateStr={selectedDateStr}
+                    sports={sports}
+                    onSubmit={addEvent}
+                    onClose={() => setShowForm(false)}
+                  />
                 )}
-              </motion.button>
-            );
-          })}
-        </div>
 
-        {/* Panel Inferior */}
-        <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 capitalize">
-              {formattedSelectedDate}
-            </h2>
-            {(logs[selectedDateStr] || []).length > 0 && (
-              <button
-                onClick={clearDay}
-                className="text-xs text-rose-400/80 hover:text-rose-400 flex items-center gap-1 transition-colors"
-              >
-                <Trash2 className="w-3 h-3" /> Limpiar
-              </button>
+                <EventList
+                  selectedDateStr={selectedDateStr}
+                  events={events}
+                  sports={sports}
+                  onDeleteEvent={handleDeleteEventConfirm}
+                />
+              </>
             )}
-          </div>
 
-          <div className="flex flex-col gap-2">
-            {ACTIVITIES.map((act) => {
-              const isActive = (logs[selectedDateStr] || []).includes(act.id);
-              const Icon = act.icon;
+            {activeTab === 'stats' && (
+              <StatsDashboard
+                eventsMap={events}
+                sports={sports}
+                currentStreak={currentStreak}
+              />
+            )}
 
-              return (
-                <button
-                  key={act.id}
-                  onClick={() => toggleActivity(act.id)}
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border transition-all active:scale-[0.99] ${
-                    isActive 
-                      ? `${act.color} font-medium` 
-                      : 'border-slate-800 bg-slate-900/40 text-slate-400 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-base">{act.emoji}</span>
-                    <span className="text-xs sm:text-sm">{act.label}</span>
-                  </div>
-                  <Icon className={`w-4 h-4 ${isActive ? 'opacity-100' : 'opacity-30'}`} />
-                </button>
-              );
-            })}
-          </div>
-        </div>
+            {activeTab === 'settings' && (
+              <CustomSportsManager
+                sports={sports}
+                onAddSport={addSport}
+                onDeleteSport={deleteSport}
+              />
+            )}
 
-      </div>
+            <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+          </>
+        )}
+      </main>
     </div>
   );
 }
