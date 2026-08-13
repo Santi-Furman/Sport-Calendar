@@ -82,13 +82,16 @@ export default function EventList({
             const colorCfg = COLOR_MAP[sportInfo.color] || COLOR_MAP['bg-purple-500'];
 
             // Detección 100% precisa para Gimnasio (por ID 'gym' o por texto)
-            const isGymEvent =
-              sportKey === 'gym' ||
-              sportKey?.toLowerCase().includes('gym') ||
-              sportKey?.toLowerCase().includes('gimnasio') ||
-              sportInfo.id === 'gym' ||
-              sportInfo.label?.toLowerCase().includes('gimnasio') ||
-              sportInfo.label?.toLowerCase().includes('gym');
+            const isGymEvent = [
+              ev.sport, 
+              ev.sportId, 
+              ev.type, 
+              ev.category, 
+              sportInfo?.id, 
+              sportInfo?.label
+            ].some(val => 
+              val && String(val).toLowerCase().match(/gym|gimnasio|fuerza|pesos/)
+);
 
             return (
               <div
