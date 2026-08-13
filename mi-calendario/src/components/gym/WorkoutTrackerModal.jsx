@@ -8,29 +8,33 @@ export default function WorkoutTrackerModal({
   isOpen,
   onClose,
   onSave,
-  initialData = null // Para editar entrenamientos ya guardados
+  event = null,
+  initialData = null // Fallback por compatibilidad
 }) {
   const [selectedTemplateId, setSelectedTemplateId] = useState('push');
   const [exercisesLog, setExercisesLog] = useState([]);
   const [generalNotes, setGeneralNotes] = useState('');
 
-  // Al abrir o cargar una plantilla precargada
+  // Sincronización con el evento recibido desde EventList
   useEffect(() => {
-    if (initialData) {
-      setSelectedTemplateId(initialData.templateId || 'push');
-      setExercisesLog(initialData.exercisesLog || []);
-      setGeneralNotes(initialData.notes || '');
+    // Si la actividad ya tiene detalles de entrenamiento guardados previos
+    const workoutData = event?.workoutDetails || initialData;
+
+    if (workoutData) {
+      setSelectedTemplateId(workoutData.templateId || 'push');
+      setExercisesLog(workoutData.exercisesLog || []);
+      setGeneralNotes(workoutData.notes || '');
     } else {
       loadTemplate(selectedTemplateId);
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, event, initialData]);
 
   const loadTemplate = (templateId) => {
     setSelectedTemplateId(templateId);
-    const tmpl = WORKOUT_TEMPLATES.find(t => t.id === templateId);
+    const tmpl = WORKOUT_TEMPLATES?.find(t => t.id === templateId);
     if (!tmpl) return;
 
-    // Precargar estructura vacía/inicial
+    // Precargar estructura base del entrenamiento
     const initialLogs = tmpl.exercises.map(ex => ({
       exerciseId: ex.id,
       exerciseName: ex.name,
@@ -83,7 +87,8 @@ export default function WorkoutTrackerModal({
     const updated = [...exercisesLog];
     if (updated[exIndex].sets.length <= 1) return;
     updated[exIndex].sets.splice(setIndex, 1);
-    // Renumerar
+    
+    // Renumerar series
     updated[exIndex].sets.forEach((s, idx) => (s.setNumber = idx + 1));
     setExercisesLog(updated);
   };
@@ -91,7 +96,11 @@ export default function WorkoutTrackerModal({
   const handleSave = (e) => {
     e.preventDefault();
     const allSets = exercisesLog.flatMap(ex => ex.sets);
-    const totalVolume = calculateTotalVolume(allSets);
+    
+    // Si la función de utilidad no estuviera disponible por alguna razón, hace fallback al cálculo manual
+    const totalVolume = typeof calculateTotalVolume === 'function' 
+      ? calculateTotalVolume(allSets)
+      : allSets.reduce((acc, s) => acc + (Number(s.weight || 0) * Number(s.reps || 0)), 0);
 
     onSave({
       templateId: selectedTemplateId,
@@ -102,6 +111,8 @@ export default function WorkoutTrackerModal({
     });
     onClose();
   };
+
+  const hasSavedDetails = !!(event?.workoutDetails || initialData);
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-2 sm:p-4">
@@ -127,7 +138,7 @@ export default function WorkoutTrackerModal({
         <div className="p-4 overflow-y-auto space-y-6 flex-1">
           
           {/* Selector de Rutina / Plantilla */}
-          {!initialData && (
+          {!hasSavedDetails && WORKOUT_TEMPLATES && (
             <div>
               <label className="block text-xs font-semibold text-slate-400 mb-2">Seleccionar Rutina:</label>
               <div className="grid grid-cols-3 gap-2">

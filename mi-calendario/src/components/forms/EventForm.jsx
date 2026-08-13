@@ -15,11 +15,11 @@ export default function EventForm({
 
   useEffect(() => {
     if (initialData) {
-      setSport(initialData.sport || initialData.sportId || sports[0]?.id || '');
+      setSport(initialData.sport || initialData.sportId || sports[0]?.id || 'gym');
       setDuration(initialData.duration || 30);
       setNotes(initialData.notes || '');
     } else {
-      setSport(sports[0]?.id || '');
+      setSport(sports[0]?.id || 'gym');
       setDuration(30);
       setNotes('');
     }
@@ -35,7 +35,7 @@ export default function EventForm({
       sport,
       duration: Number(duration),
       notes,
-      ...(initialData ? { id: initialData.id } : {})
+      ...(initialData ? { id: initialData.id, workoutDetails: initialData.workoutDetails } : {})
     });
     onClose();
   };

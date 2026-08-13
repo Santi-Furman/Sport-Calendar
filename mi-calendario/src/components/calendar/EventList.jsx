@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, Edit2, Clock, FileText, Dumbbell } from 'lucide-react';
 import { COLOR_MAP } from '../../constants/sportsData';
-import WorkoutTrackerModal from './WorkoutTrackerModal';
+import WorkoutTrackerModal from '../gym/WorkoutTrackerModal';
 
 export default function EventList({
   selectedDateStr,
@@ -17,13 +17,21 @@ export default function EventList({
   const dayEvents = events[selectedDateStr] || [];
 
   const getSportInfo = (sportKey) => {
+    if (!sportKey) return { label: 'Actividad', emoji: '🏆', color: 'bg-purple-500', id: 'unknown' };
+
+    const found = sports.find(
+      (s) =>
+        s.id === sportKey ||
+        s.id?.toLowerCase() === sportKey?.toLowerCase() ||
+        s.label?.toLowerCase() === sportKey?.toLowerCase()
+    );
+
     return (
-      sports.find(
-        (s) => s.id === sportKey || s.label?.toLowerCase() === sportKey?.toLowerCase()
-      ) || {
-        label: 'Actividad',
+      found || {
+        label: sportKey,
         emoji: '🏆',
-        color: 'bg-purple-500'
+        color: 'bg-purple-500',
+        id: sportKey
       }
     );
   };
@@ -31,7 +39,7 @@ export default function EventList({
   const handleSaveWorkout = (updatedWorkoutData) => {
     if (!selectedWorkoutEvent) return;
 
-    // Actualizamos el evento existente agregando los detalles del workout
+    // Guardamos los detalles del workout en el evento
     const updatedEvent = {
       ...selectedWorkoutEvent,
       workoutDetails: updatedWorkoutData
@@ -46,7 +54,7 @@ export default function EventList({
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-      {/* Cabecera de la sección */}
+      {/* Cabecera */}
       <div className="flex justify-between items-center">
         <div>
           <h3 className="text-sm font-bold text-slate-300">Actividades Registradas</h3>
@@ -73,10 +81,12 @@ export default function EventList({
             const sportInfo = getSportInfo(sportKey);
             const colorCfg = COLOR_MAP[sportInfo.color] || COLOR_MAP['bg-purple-500'];
 
-            // Comprobar si el evento pertenece a Gimnasio / Entrenamiento
+            // Detección 100% precisa para Gimnasio (por ID 'gym' o por texto)
             const isGymEvent =
-              sportKey?.toLowerCase().includes('gimnasio') ||
+              sportKey === 'gym' ||
               sportKey?.toLowerCase().includes('gym') ||
+              sportKey?.toLowerCase().includes('gimnasio') ||
+              sportInfo.id === 'gym' ||
               sportInfo.label?.toLowerCase().includes('gimnasio') ||
               sportInfo.label?.toLowerCase().includes('gym');
 
@@ -98,10 +108,10 @@ export default function EventList({
                           {ev.duration} min
                         </span>
 
-                        {/* Mostrar resumen si ya tiene WorkoutDetails guardados */}
+                        {/* Indicador visual de volumen si ya tiene series guardadas */}
                         {ev.workoutDetails && (
-                          <span className="flex items-center gap-1 text-emerald-400 font-medium">
-                            <Dumbbell className="w-3 h-3 text-emerald-500" />
+                          <span className="flex items-center gap-1 text-emerald-400 font-medium bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40">
+                            <Dumbbell className="w-3 h-3 text-emerald-400" />
                             {ev.workoutDetails.totalVolume?.toLocaleString() || 0} kg movidos
                           </span>
                         )}
@@ -116,7 +126,7 @@ export default function EventList({
                     </div>
                   </div>
 
-                  {/* Acciones del Evento */}
+                  {/* Acciones */}
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => onEditEvent(ev)}
@@ -135,12 +145,12 @@ export default function EventList({
                   </div>
                 </div>
 
-                {/* Botón especial para Registrar / Ver Rutina de Gym */}
+                {/* Botón especial para Gimnasio */}
                 {isGymEvent && (
                   <div className="pt-2 border-t border-slate-800/60 flex justify-end">
                     <button
                       onClick={() => setSelectedWorkoutEvent(ev)}
-                      className="flex items-center gap-1.5 text-xs bg-indigo-950/70 hover:bg-indigo-900/80 text-indigo-300 border border-indigo-800/60 font-medium px-2.5 py-1 rounded-lg transition-all"
+                      className="flex items-center gap-1.5 text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 font-semibold px-3 py-1.5 rounded-lg transition-all shadow-sm"
                     >
                       <Dumbbell className="w-3.5 h-3.5 text-indigo-400" />
                       {ev.workoutDetails ? 'Ver / Editar Rutina' : 'Registrar Series y Pesos'}
